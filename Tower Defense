@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bloon Pop TD — Tower Defense</title>
+<style>
+  :root{
+    --bg:#0f1c2e; --panel:#1a2b45; --panel2:#243a5e; --accent:#ffcc33;
+    --accent2:#ff7a3c; --good:#4caf50; --bad:#e23b3b; --text:#e8eef7;
+    --muted:#9fb2cc;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Segoe UI',system-ui,Arial,sans-serif;
+    background:radial-gradient(circle at 50% 0%,#1d3358,#0a1220 70%);
+    color:var(--text); min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; padding:8px;
+  }
+  #wrap{width:100%; max-width:1100px; display:flex; flex-direction:column; gap:8px}
+  header{
+    display:flex; flex-wrap:wrap; align-items:center; gap:10px 14px;
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    padding:10px 14px; border-radius:10px; border:1px solid #2c456e;
+    box-shadow:0 4px 14px rgba(0,0,0,.4);
+  }
+  h1{font-size:clamp(1.1rem,3vw,1.6rem); color:var(--accent); letter-spacing:.5px;
+     text-shadow:0 2px 0 #6b4a10}
+  .stats{display:flex; gap:8px; flex-wrap:wrap; flex:1; justify-content:center}
+  .stat{
+    background:#0e1d33; padding:6px 12px; border-radius:8px; border:1px solid #2c456e;
+    display:flex; align-items:center; gap:6px; font-weight:600; font-size:.95rem;
+    min-width:78px; justify-content:center;
+  }
+  .stat .lab{color:var(--muted); font-weight:500; font-size:.78rem}
+  .stat .val{font-size:1.05rem}
+  #money .val{color:var(--accent)}
+  #lives .val{color:#ff6b6b}
+  #wave .val{color:#6fd3ff}
+  .controls{display:flex; gap:6px; flex-wrap:wrap}
+  button{
+    cursor:pointer; font-family:inherit; font-weight:600; border:none;
+    border-radius:7px; padding:8px 12px; color:#fff; background:#33507f;
+    transition:transform .08s,filter .15s,background .15s; font-size:.9rem;
+  }
+  button:hover{filter:brightness(1.15)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4; cursor:not-allowed; filter:none}
+  .btn-go{background:linear-gradient(180deg,#5ad05a,#3a9a3a); padding:8px 16px; font-size:1rem;
+           box-shadow:0 3px 0 #2a7a2a}
+  .btn-go:disabled{background:#3a5a3a}
+  .btn-warn{background:linear-gradient(180deg,#e0703a,#a04020)}
+  .btn-speed{background:#2a4a7a; min-width:42px}
+  .btn-speed.on{background:var(--accent2)}
+  .btn-pause.on{background:var(--accent2)}
+
+  #stage{display:flex; gap:8px; flex-wrap:wrap}
+  #canvasWrap{
+    position:relative; flex:1; min-width:280px; max-width:960px;
+    border-radius:10px; overflow:hidden; border:2px solid #2c456e;
+    background:#3a6b3a; box-shadow:0 6px 20px rgba(0,0,0,.5);
+  }
+  canvas{display:block; width:100%; height:auto; cursor:crosshair; touch-action:none}
+  #overlay{
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center;
+    background:rgba(8,16,30,.86); backdrop-filter:blur(3px); gap:14px;
+    padding:20px; z-index:5;
+  }
+  #overlay.hidden{display:none}
+  #overlay h2{font-size:clamp(1.4rem,4vw,2.2rem); color:var(--accent); text-shadow:0 3px 0 #6b4a10}
+  #overlay p{max-width:540px; line-height:1.5; color:#cdd9ec; font-size:.95rem}
+  #overlay .keys{font-size:.82rem; color:var(--muted)}
+  .ov-btns{display:flex; gap:10px; flex-wrap:wrap; justify-content:center}
+
+  aside{
+    width:200px; display:flex; flex-direction:column; gap:6px;
+    background:var(--panel); border:1px solid #2c456e; border-radius:10px;
+    padding:8px; box-shadow:0 4px 14px rgba(0,0,0,.4);
+  }
+  aside h3{font-size:.85rem; color:var(--accent); text-transform:uppercase;
+            letter-spacing:1px; margin-bottom:2px; text-align:center}
+  .tower-btn{
+    display:flex; align-items:center; gap:8px; text-align:left;
+    background:#0e1d33; border:1px solid #2c456e; padding:6px 8px; border-radius:7px;
+    color:var(--text); position:relative;
+  }
+  .tower-btn:hover:not(:disabled){border-color:var(--accent); background:#15264a}
+  .tower-btn.selected{border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset}
+  .tower-btn:disabled{opacity:.5; cursor:not-allowed}
+  .tower-ico{width:30px; height:30px; flex:0 0 30px; border-radius:6px; background:#243a5e;
+             display:flex; align-items:center; justify-content:center}
+  .tower-meta{flex:1; min-width:0}
+  .tower-name{font-size:.84rem; font-weight:700; line-height:1.1}
+  .tower-cost{font-size:.78rem; color:var(--accent); font-weight:600}
+  .tower-desc{font-size:.7rem; color:var(--muted); line-height:1.15; margin-top:1px}
+
+  #infoPanel{
+    background:var(--panel); border:1px solid #2c456e; border-radius:10px;
+    padding:10px; display:none; flex-direction:column; gap:8px;
+    box-shadow:0 4px 14px rgba(0,0,0,.4); min-height:0;
+  }
+  #infoPanel.show{display:flex}
+  #ipTitle{font-size:1rem; color:var(--accent); font-weight:700; text-align:center}
+  #ipStats{font-size:.78rem; color:var(--muted); line-height:1.5; background:#0e1d33;
+           padding:6px 8px; border-radius:6px; border:1px solid #2c456e}
+  #ipStats b{color:#cfe2ff}
+  .up-paths{display:flex; gap:6px}
+  .up-path{flex:1; display:flex; flex-direction:column; gap:4px}
+  .up-path-label{font-size:.7rem; color:var(--muted); text-align:center; text-transform:uppercase; letter-spacing:.5px}
+  .up-btn{
+    background:#1d3358; padding:5px 6px; font-size:.72rem; text-align:left; line-height:1.2;
+    border:1px solid #2c456e; flex:1; min-height:46px; display:flex; flex-direction:column; justify-content:center;
+  }
+  .up-btn:hover:not(:disabled){background:#284a7d}
+  .up-btn:disabled{opacity:.45; cursor:not-allowed}
+  .up-btn .un{color:#fff; font-weight:700; font-size:.76rem}
+  .up-btn .uc{color:var(--accent); font-size:.74rem; font-weight:600}
+  .up-btn.maxed{background:#2a5a2a; border-color:var(--good)}
+  .up-btn.maxed .uc{color:var(--good)}
+  .up-btn.locked{background:#3a2030}
+  #ipSell{background:linear-gradient(180deg,#e0703a,#a04020); margin-top:2px}
+  #ipClose{background:#33507f; font-size:.78rem; padding:5px}
+
+  #msg{
+    position:absolute; top:10px; left:50%; transform:translateX(-50%);
+    background:rgba(10,20,40,.9); color:var(--accent); padding:6px 14px; border-radius:20px;
+    font-size:.85rem; font-weight:600; border:1px solid var(--accent2); opacity:0;
+    transition:opacity .3s; pointer-events:none; z-index:4; white-space:nowrap;
+  }
+  #msg.show{opacity:1}
+
+  footer{font-size:.72rem; color:var(--muted); text-align:center; padding:6px 0 2px}
+  .hint{font-size:.74rem; color:var(--muted); padding:4px 8px; text-align:center}
+
+  @media (max-width:760px){
+    #stage{flex-direction:column}
+    aside{width:100%; flex-direction:row; flex-wrap:wrap; overflow-x:auto}
+    .tower-btn{flex:1 1 140px}
+    #infoPanel{width:100%}
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <h1>🎈 Bloon Pop TD</h1>
+    <div class="stats">
+      <div class="stat" id="money"><span class="lab">$</span><span class="val">650</span></div>
+      <div class="stat" id="lives"><span class="lab">❤</span><span class="val">150</span></div>
+      <div class="stat" id="wave"><span class="lab">Wave</span><span class="val">0/25</span></div>
+    </div>
+    <div class="controls">
+      <button class="btn-pause" id="pauseBtn" title="Pause">⏸ Pause</button>
+      <button class="btn-speed" id="speedBtn" title="Game speed">1×</button>
+      <button class="btn-go" id="startBtn">▶ Start Wave</button>
+    </div>
+  </header>
+
+  <div id="stage">
+    <div id="canvasWrap">
+      <canvas id="canvas" width="960" height="540"></canvas>
+      <div id="msg"></div>
+      <div id="overlay">
+        <h2>🎈 Bloon Pop TD</h2>
+        <p>Stop the bloons before they escape the path! Place monkey towers on the grass, pop balloons for cash, upgrade your towers, and survive 25 waves — including a giant MOAB blimp.</p>
+        <p class="keys">Click a tower in the sidebar → click the map to place it. Click a placed tower to upgrade or sell. Click <b>Start Wave</b> when ready. Right-click or <b>Esc</b> cancels placement.</p>
+        <div class="ov-btns">
+          <button class="btn-go" id="ovStart">▶ Play</button>
+        </div>
+      </div>
+    </div>
+    <aside id="sidebar">
+      <h3>Towers</h3>
+      <div id="towerList"></div>
+      <div id="infoPanel">
+        <div id="ipTitle"></div>
+        <div id="ipStats"></div>
+        <div class="up-paths">
+          <div class="up-path" id="ipPath1">
+            <div class="up-path-label">Path A</div>
+            <button class="up-btn" id="up1"></button>
+          </div>
+          <div class="up-path" id="ipPath2">
+            <div class="up-path-label">Path B</div>
+            <button class="up-btn" id="up2"></button>
+          </div>
+        </div>
+        <button id="ipSell">Sell</button>
+        <button id="ipClose">Close</button>
+      </div>
+      <div class="hint" id="hint">Select a tower, then place it on grass.</div>
+    </aside>
+  </div>
+
+  <footer>Built with HTML5 Canvas · Single-file game · Inspired by Bloons TD</footer>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   BLOON POP TD — single-file HTML5 tower defense
+   Sections: Config | Path utils | Audio | Entities | Waves |
+             Input | Render | UI | Loop | Init
+   ============================================================ */
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const CANVAS_W = canvas.width, CANVAS_H = canvas.height;
+
+/* ---------- PATH ---------- */
+// Waypoints the bloons follow (off-screen entrance & exit).
+const PATH = [
+  {x:-30,  y:90},
+  {x:200,  y:90},
+  {x:200,  y:240},
+  {x:420,  y:240},
+  {x:420,  y:120},
+  {x:560,  y:120},
+  {x:560,  y:400},
+  {x:760,  y:400},
+  {x:760,  y:220},
+  {x:990,  y:220},
+];
+// pre-compute cumulative segment lengths
+const SEG = [];
+let PATH_LEN = 0;
+for (let i=1;i<PATH.length;i++){
+  const a=PATH[i-1], b=PATH[i];
+  const L=Math.hypot(b.x-a.x, b.y-a.y);
+  SEG.push({a, b, len:L, start:PATH_LEN});
+  PATH_LEN += L;
+}
+const PATH_WIDTH = 34;
+
+// position at distance d along path -> {x,y,angle}
+function pathAt(d){
+  if (d<=0) {const a=PATH[0],b=PATH[1]; return {x:a.x,y:a.y,angle:Math.atan2(b.y-a.y,b.x-a.x)};}
+  if (d>=PATH_LEN){const a=PATH[PATH.length-2],b=PATH[PATH.length-1]; return {x:b.x,y:b.y,angle:Math.atan2(b.y-a.y,b.x-a.x)};}
+  for (const s of SEG){
+    if (d<=s.start+s.len){
+      const t=(d-s.start)/s.len;
+      return {x:s.a.x+(s.b.x-s.a.x)*t, y:s.a.y+(s.b.y-s.a.y)*t,
+              angle:Math.atan2(s.b.y-s.a.y,s.b.x-s.a.x)};
+    }
+  }
+  return {x:PATH[PATH.length-1].x,y:PATH[PATH.length-1].y,angle:0};
+}
+function pointSegDist(px,py,ax,ay,bx,by){
+  const dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+  if (L2===0) return Math.hypot(px-ax,py-ay);
+  let t=((px-ax)*dx+(py-ay)*dy)/L2; t=Math.max(0,Math.min(1,t));
+  return Math.hypot(px-(ax+dx*t), py-(ay+dy*t));
+}
+function distToPath(px,py){
+  let m=Infinity;
+  for (let i=1;i<PATH.length;i++){
+    const d=pointSegDist(px,py,PATH[i-1].x,PATH[i-1].y,PATH[i].x,PATH[i].y);
+    if (d<m) m=d;
+  }
+  return m;
+}
+
+/* ---------- BALLOON TYPES ---------- */
+// immune: damage types this balloon resists. children: what it splits into on pop.
+const BALLOONS = {
+  red:    {color:'#e23b3b', speed:42, rbe:1, reward:1, leak:1, size:13, immune:[], children:[]},
+  blue:   {color:'#3b7fe2', speed:58, rbe:2, reward:1, leak:1, size:14, immune:[], children:['red']},
+  green:  {color:'#3bcf3b', speed:78, rbe:3, reward:2, leak:1, size:15, immune:[], children:['blue']},
+  yellow: {color:'#e2cf3b', speed:120,rbe:4, reward:2, leak:1, size:16, immune:[], children:['green']},
+  pink:   {color:'#ff5ba0', speed:160,rbe:5, reward:3, leak:1, size:17, immune:[], children:['yellow']},
+  black:  {color:'#2b2b2b', speed:90, rbe:6, reward:4, leak:1, size:18, immune:['explosion'], children:['pink','pink']},
+  white:  {color:'#f0f0f0', speed:90, rbe:6, reward:4, leak:1, size:18, immune:['freeze'], children:['pink','pink']},
+  zebra:  {color:'zebra', speed:110,rbe:7, reward:6, leak:1, size:19, immune:['explosion','freeze'], children:['black','white']},
+  lead:   {color:'#7a7a7a', speed:48, rbe:7, reward:5, leak:1, size:18, immune:['sharp'], children:['black','black']},
+  moab:   {color:'#0099cc', speed:36, rbe:200,reward:60,leak:50,size:48, immune:[], children:['pink','pink','pink','pink','pink','pink','pink','pink']},
+};
+const BALLOON_KEYS = Object.keys(BALLOONS);
+
+/* ---------- TOWER TYPES ---------- */
+const TOWERS = {
+  dart:{
+    name:'Dart Monkey', cost:80, range:115, fireRate:1.1, damage:1, pierce:1,
+    projSpeed:380, proj:'dart', dmgType:'sharp', popLead:false, pattern:'single',
+    color:'#8B5A2B', desc:'Cheap single-target shooter', icon:'D',
+  },
+  tack:{
+    name:'Tack Shooter', cost:280, range:88, fireRate:1.0, damage:1, pierce:1,
+    projSpeed:300, proj:'tack', dmgType:'sharp', popLead:false, pattern:'radial',
+    shots:8, color:'#3a3a3a', desc:'8-way short-range burst', icon:'T',
+  },
+  sniper:{
+    name:'Sniper Monkey', cost:350, range:99999, fireRate:0.62, damage:2, pierce:1,
+    projSpeed:1500, proj:'bullet', dmgType:'sharp', popLead:true, pattern:'single',
+    hitscan:true, color:'#2d4a2d', desc:'Long range, pops lead, slow', icon:'S',
+  },
+  ice:{
+    name:'Ice Monkey', cost:380, range:80, fireRate:0.85, damage:0, pierce:99,
+    projSpeed:0, proj:'frost', dmgType:'freeze', popLead:false, pattern:'aoe',
+    slow:0.45, slowDur:1.6, color:'#a0d8ff', desc:'Slows & pops nearby bloons', icon:'I',
+  },
+  bomb:{
+    name:'Bomb Tower', cost:520, range:108, fireRate:0.92, damage:1, pierce:99,
+    projSpeed:240, proj:'bomb', dmgType:'explosion', popLead:true, pattern:'single',
+    splash:48, splashDamage:1, color:'#444', desc:'Splash damage, pops lead', icon:'B',
+  },
+  super:{
+    name:'Super Monkey', cost:2200, range:150, fireRate:11, damage:1, pierce:2,
+    projSpeed:900, proj:'laser', dmgType:'energy', popLead:true, pattern:'single',
+    color:'#ffcc33', desc:'Rapid-fire, pops everything', icon:'★',
+  },
+};
+
+/* ---------- UPGRADES (two paths per tower) ---------- */
+// delta applied additively to tower stats. cost is upgrade price.
+const UPGRADES = {
+  dart:{
+    1:[
+      {name:'Sharp Darts', cost:120, desc:'+1 pierce', pierce:+1},
+      {name:'Spike Shot',  cost:230, desc:'+2 pierce, +15 range', pierce:+2, range:+15},
+      {name:'Triple Darts',cost:420, desc:'3 darts per shot', pattern:'spread', shots:3},
+    ],
+    2:[
+      {name:'Fast Throwing',cost:140, desc:'+40% fire rate', fireRate:+0.45},
+      {name:'Quick Hands',  cost:260, desc:'+50% fire rate', fireRate:+0.55},
+      {name:'Sharp Eyes',   cost:620, desc:'+damage, +range', damage:+1, range:+25},
+    ],
+  },
+  tack:{
+    1:[
+      {name:'More Tacks', cost:210, desc:'+4 tacks (12 total)', shots:+4},
+      {name:'Blade Shot', cost:320, desc:'+damage, +pierce', damage:+1, pierce:+1},
+      {name:'Ring of Fire',cost:780,desc:'+range, +fire rate, burns lead', range:+18, fireRate:+0.4, popLead:true, dmgType:'energy'},
+    ],
+    2:[
+      {name:'Faster Shoot',cost:200, desc:'+50% fire rate', fireRate:+0.5},
+      {name:'Longer Range',cost:260, desc:'+20 range', range:+20},
+      {name:'Maelstrom',  cost:900, desc:'+fire rate, +range', fireRate:+0.8, range:+12},
+    ],
+  },
+  sniper:{
+    1:[
+      {name:'Powerful Rifle',cost:280, desc:'+2 damage', damage:+2},
+      {name:'Large Caliber', cost:480, desc:'+3 damage, pops lead harder', damage:+3},
+      {name:'Cripple MOAB',  cost:1400,desc:'+5 damage, slows target', damage:+5, slow:0.3, slowDur:1.0},
+    ],
+    2:[
+      {name:'Faster Reload',cost:240, desc:'+60% fire rate', fireRate:+0.6},
+      {name:'Night Vision', cost:340, desc:'+70% fire rate', fireRate:+0.7},
+      {name:'Full Auto',    cost:1200,desc:'+200% fire rate', fireRate:+2.0},
+    ],
+  },
+  ice:{
+    1:[
+      {name:'Permafrost', cost:220, desc:'Slows longer', slowDur:+1.4},
+      {name:'Deep Freeze',cost:340, desc:'+damage, slows harder', damage:+1, slow:+0.15},
+      {name:'Arctic Wind',cost:780, desc:'+range, +fire rate', range:+22, fireRate:+0.3},
+    ],
+    2:[
+      {name:'Snap Freeze', cost:260, desc:'Pops frozen bloons', damage:+1, popLead:false},
+      {name:'Faster Burst',cost:320, desc:'+50% fire rate', fireRate:+0.45},
+      {name:'Viral Frost', cost:1000,desc:'+range, slows longer', range:+18, slowDur:+1.2},
+    ],
+  },
+  bomb:{
+    1:[
+      {name:'Bigger Blast',cost:260, desc:'+18 splash radius', splash:+18},
+      {name:'Frag Bombs',  cost:380, desc:'+splash damage', splashDamage:+1},
+      {name:'Cluster Bomb',cost:1100,desc:'+damage, bigger blast', damage:+1, splash:+16, splashDamage:+1},
+    ],
+    2:[
+      {name:'Faster Reload',cost:240, desc:'+50% fire rate', fireRate:+0.5},
+      {name:'Longer Range', cost:300, desc:'+18 range', range:+18},
+      {name:'MOAB Mauler',  cost:1400,desc:'+6 damage vs blimps', damage:+6},
+    ],
+  },
+  super:{
+    1:[
+      {name:'Laser Vision',cost:1400,desc:'+fire rate, pierce', fireRate:+3, pierce:+2},
+      {name:'Plasma Blast',cost:3200,desc:'+damage, +fire rate', damage:+1, fireRate:+4},
+      {name:'Sun God',     cost:9000,desc:'+3 damage, +pierce', damage:+3, pierce:+5},
+    ],
+    2:[
+      {name:'Super Range', cost:1200,desc:'+40 range', range:+40},
+      {name:'Knockback',   cost:2800,desc:'Pushes bloons back', knockback:8},
+      {name:'Temple',      cost:8000,desc:'+range, +damage', range:+30, damage:+2},
+    ],
+  },
+};
+
+/* ---------- WAVES ---------- */
+// each wave = list of groups {t:type, n:count, s:spacing(sec), d:delay before group}
+const WAVES = [
+  [{t:'red', n:10, s:0.6}],
+  [{t:'red', n:20, s:0.4}],
+  [{t:'red', n:10, s:0.5, d:0}, {t:'blue', n:6, s:0.7, d:2}],
+  [{t:'blue', n:15, s:0.5}],
+  [{t:'red', n:24, s:0.3, d:0}, {t:'green', n:6, s:0.8, d:2}],
+  [{t:'blue', n:12, s:0.4}, {t:'green', n:10, s:0.6, d:1}],
+  [{t:'green', n:22, s:0.4}],
+  [{t:'yellow', n:10, s:0.55, d:0}, {t:'red', n:30, s:0.2, d:1}],
+  [{t:'pink', n:8, s:0.6, d:0}, {t:'green', n:15, s:0.4, d:1.5}],
+  [{t:'yellow', n:22, s:0.3}],
+  [{t:'pink', n:16, s:0.4, d:0}, {t:'black', n:5, s:0.9, d:1}],
+  [{t:'white', n:8, s:0.6, d:0}, {t:'yellow', n:22, s:0.3, d:1}],
+  [{t:'lead', n:8, s:0.8, d:0}, {t:'pink', n:12, s:0.5, d:1}],
+  [{t:'zebra', n:7, s:1.0, d:0}, {t:'black', n:8, s:0.6, d:1.5}],
+  [{t:'pink', n:32, s:0.22, d:0}, {t:'white', n:10, s:0.6, d:1}],
+  [{t:'lead', n:15, s:0.5, d:0}, {t:'zebra', n:8, s:0.8, d:1.5}],
+  [{t:'pink', n:42, s:0.18, d:0}, {t:'black', n:12, s:0.5, d:1}],
+  [{t:'zebra', n:16, s:0.5, d:0}, {t:'lead', n:12, s:0.6, d:1.5}],
+  [{t:'pink', n:50, s:0.14, d:0}, {t:'white', n:15, s:0.4, d:1}],
+  [{t:'moab', n:1, s:1.0, d:0}, {t:'pink', n:20, s:0.4, d:2}],
+  [{t:'zebra', n:20, s:0.4, d:0}, {t:'lead', n:16, s:0.5, d:1}],
+  [{t:'pink', n:60, s:0.12, d:0}, {t:'black', n:16, s:0.4, d:1}],
+  [{t:'moab', n:2, s:4.0, d:0}, {t:'zebra', n:12, s:0.6, d:2}],
+  [{t:'white', n:32, s:0.3, d:0}, {t:'lead', n:22, s:0.4, d:1}],
+  [{t:'moab', n:3, s:5.0, d:0}, {t:'pink', n:40, s:0.2, d:2}],
+];
+
+/* ---------- GAME STATE ---------- */
+const game = {
+  money:650, lives:150, maxLives:150,
+  wave:0, state:'menu', // menu | idle | playing | won | lost
+  speed:1, paused:false,
+  towers:[], balloons:[], projectiles:[], particles:[], floaters:[],
+  selectedTowerType:null, selectedTower:null,
+  mouseX:0, mouseY:0, canPlace:false,
+  spawnQueue:[], // {type, time}
+  waveTimer:0,
+  livesLostThisWave:0,
+  balloonsEscaped:0,
+  nextId:1,
+};
+
+/* ---------- AUDIO (synthesized, no files) ---------- */
+let actx=null;
+function initAudio(){ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){actx=null;}} }
+function beep(freq, dur, type='sine', vol=0.15){
+  if(!actx) return;
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.value=vol;
+  o.connect(g); g.connect(actx.destination);
+  const t=actx.currentTime;
+  g.gain.setValueAtTime(vol,t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
+  o.start(t); o.stop(t+dur);
+}
+function sfxPop(size=13){
+  const base = Math.max(180, 700 - size*18);
+  beep(base, 0.09, 'square', 0.08);
+}
+function sfxShoot(){ beep(880, 0.04, 'triangle', 0.04); }
+function sfxBomb(){ beep(120,0.18,'sawtooth',0.12); beep(80,0.22,'square',0.08); }
+function sfxPlace(){ beep(440,0.06,'sine',0.1); beep(660,0.08,'sine',0.08); }
+function sfxUpgrade(){ beep(523,0.08,'sine',0.1); beep(784,0.12,'sine',0.1); }
+function sfxLose(){ beep(220,0.4,'sawtooth',0.15); beep(140,0.6,'sawtooth',0.12); }
+function sfxWin(){ beep(523,0.12,'sine',0.12); beep(659,0.12,'sine',0.12); beep(784,0.18,'sine',0.12); }
+function sfxLeak(){ beep(300,0.18,'sine',0.1); }
+
+/* ============================================================
+   ENTITIES
+   ============================================================ */
+
+class Balloon{
+  constructor(type){
+    this.id = game.nextId++;
+    this.type = type;
+    const d = BALLOONS[type];
+    this.def = d;
+    this.dist = -Math.random()*8 - 4; // small stagger so they don't overlap perfectly
+    this.x = PATH[0].x; this.y = PATH[0].y;
+    this.angle = 0;
+    this.baseSpeed = d.speed;
+    this.speed = d.speed;
+    this.size = d.size;
+    this.hp = 1; // most bloons pop in 1 hit; children spawn on pop
+    this.alive = true;
+    this.slowTimer = 0;
+    this.slowFactor = 1;
+    this.wobble = Math.random()*Math.PI*2;
+    this.frozen = 0;
+    this.spawnChildren = d.children;
+    this.reward = d.reward;
+    this.leak = d.leak;
+    this.rbe = d.rbe;
+    this.immune = d.immune;
+    this.color = d.color;
+    this.knockback = 0;
+  }
+  update(dt){
+    // slow / freeze timers
+    if (this.slowTimer>0){ this.slowTimer-=dt; if(this.slowTimer<=0){this.slowFactor=1;} }
+    if (this.frozen>0){ this.frozen-=dt; }
+    // knockback (sniper/super upgrade) reduces distance progress
+    if (this.knockback>0){ this.dist -= this.knockback*dt*8; this.knockback=0; }
+    const speedMul = this.frozen>0 ? 0 : this.slowFactor;
+    this.dist += this.baseSpeed * speedMul * dt;
+    if (this.dist >= PATH_LEN){
+      // escaped
+      this.alive = false;
+      game.lives -= this.leak;
+      game.balloonsEscaped++;
+      sfxLeak();
+      addFloater(this.x,this.y,'-'+this.leak,'#ff6b6b');
+      if (game.lives<=0){ game.lives=0; endGame(false); }
+      return;
+    }
+    const p = pathAt(this.dist);
+    this.x = p.x; this.y = p.y; this.angle = p.angle;
+    this.wobble += dt*8;
+  }
+  // try to damage this balloon with a projectile; returns true if popped
+  damage(projectile){
+    if (!this.alive) return false;
+    // immunity checks
+    if (this.immune.includes(projectile.dmgType)) {
+      // special: lead can be popped by popLead flag even if 'sharp'
+      if (!(this.type==='lead' && projectile.popLead)) return false;
+    }
+    if (projectile.slow && !this.immune.includes('freeze')){
+      this.slowFactor = Math.min(this.slowFactor, 1-projectile.slow);
+      this.slowTimer = Math.max(this.slowTimer, projectile.slowDur||1.5);
+    }
+    if (projectile.knockback){ this.knockback = Math.max(this.knockback, projectile.knockback); }
+    // pop
+    this.pop();
+    return true;
+  }
+  pop(){
+    if (!this.alive) return;
+    this.alive = false;
+    game.money += this.reward;
+    addFloater(this.x,this.y,'+'+this.reward,'#ffcc33');
+    sfxPop(this.size);
+    // particles
+    spawnPopParticles(this.x,this.y,this.def.color,this.size);
+    // spawn children
+    if (this.spawnChildren && this.spawnChildren.length){
+      for (let i=0;i<this.spawnChildren.length;i++){
+        const child = new Balloon(this.spawnChildren[i]);
+        // stagger children behind/ahead so they don't stack
+        child.dist = this.dist - i*6 - 2;
+        if (child.dist<0) child.dist = Math.max(0.1, this.dist);
+        child.x = this.x; child.y = this.y;
+        game.balloons.push(child);
+      }
+    }
+  }
+  draw(){
+    const wob = Math.sin(this.wobble)*1.5;
+    const r = this.size;
+    ctx.save();
+    ctx.translate(this.x, this.y+wob*0.3);
+    // string
+    ctx.strokeStyle='rgba(40,40,40,.5)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(0,r-1); ctx.lineTo(0, r+6+wob); ctx.stroke();
+    // body
+    if (this.color==='zebra'){
+      // zebra pattern
+      ctx.fillStyle='#f0f0f0';
+      ctx.beginPath(); ctx.ellipse(0,0,r,r*1.12,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#1a1a1a';
+      for (let i=-r; i<r; i+=4){
+        ctx.beginPath();
+        ctx.ellipse(0,0,r, r*1.12, 0, Math.PI*(-0.5 + (i+r)/(2*r)), Math.PI*(-0.5 + (i+r+2)/(2*r)));
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = this.color;
+      ctx.beginPath(); ctx.ellipse(0,0,r,r*1.12,0,0,Math.PI*2); ctx.fill();
+      // highlight
+      ctx.fillStyle='rgba(255,255,255,.35)';
+      ctx.beginPath(); ctx.ellipse(-r*0.32,-r*0.4,r*0.28,r*0.18,-0.4,0,Math.PI*2); ctx.fill();
+    }
+    // knot
+    ctx.fillStyle = this.color==='zebra'?'#1a1a1a':shade(this.color,-30);
+    ctx.beginPath(); ctx.moveTo(-2,r*1.05); ctx.lineTo(2,r*1.05); ctx.lineTo(0,r*1.2); ctx.closePath(); ctx.fill();
+    // slow tint
+    if (this.slowFactor<1){
+      ctx.fillStyle='rgba(160,216,255,.45)';
+      ctx.beginPath(); ctx.ellipse(0,0,r,r*1.12,0,0,Math.PI*2); ctx.fill();
+    }
+    if (this.frozen>0){
+      ctx.fillStyle='rgba(200,240,255,.6)';
+      ctx.beginPath(); ctx.ellipse(0,0,r+2,r*1.12+2,0,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(0,0,r+1,0,Math.PI*2); ctx.stroke();
+    }
+    // health bar for MOAB
+    if (this.type==='moab'){
+      // MOAB takes multiple hits; show hp bar (we use rbe as hp proxy)
+      ctx.fillStyle='#000'; ctx.fillRect(-r, -r-12, r*2, 5);
+      ctx.fillStyle='#ff5b5b'; ctx.fillRect(-r+1, -r-11, (r*2-2)*Math.max(0,this.hp/200), 3);
+    }
+    ctx.restore();
+  }
+}
+
+class Tower{
+  constructor(type, x, y){
+    this.id = game.nextId++;
+    this.type = type;
+    this.def = TOWERS[type];
+    this.x = x; this.y = y;
+    this.range = this.def.range;
+    this.fireRate = this.def.fireRate; // shots per second
+    this.damage = this.def.damage;
+    this.pierce = this.def.pierce;
+    this.projSpeed = this.def.projSpeed;
+    this.pattern = this.def.pattern;
+    this.shots = this.def.shots || 1;
+    this.dmgType = this.def.dmgType;
+    this.popLead = this.def.popLead;
+    this.splash = this.def.splash || 0;
+    this.splashDamage = this.def.splashDamage || 0;
+    this.slow = this.def.slow || 0;
+    this.slowDur = this.def.slowDur || 0;
+    this.knockback = 0;
+    this.hitscan = this.def.hitscan || false;
+    this.cooldown = 0;
+    this.angle = -Math.PI/2;
+    this.upgrades = [0,0]; // tiers for path1, path2
+    this.totalSpent = this.def.cost;
+    this.placeAnim = 0.0; // 0->1 grow-in
+    this.targetIdx = 0; // targeting: 0=first, 1=last, 2=strong, 3=close
+  }
+  update(dt){
+    if (this.placeAnim<1) this.placeAnim = Math.min(1, this.placeAnim + dt*3);
+    this.cooldown -= dt;
+    const target = this.findTarget();
+    if (target){
+      // aim
+      const dx = target.x - this.x, dy = target.y - this.y;
+      this.angle = Math.atan2(dy, dx);
+      if (this.cooldown<=0){
+        this.fire(target);
+        this.cooldown = 1/this.fireRate;
+      }
+    }
+  }
+  findTarget(){
+    const list = game.balloons;
+    if (!list.length) return null;
+    let best=null, bestScore=-Infinity;
+    // targeting: we pick "first" by default (most progress) — gives classic TD feel
+    for (const b of list){
+      if (!b.alive) continue;
+      const dx=b.x-this.x, dy=b.y-this.y;
+      if (this.range<99999 && dx*dx+dy*dy > this.range*this.range) continue;
+      // score: prefer most progress (first), but also weight strong
+      let score = b.dist;
+      if (this.targetIdx===2) score = b.rbe*1000 + b.dist; // strong
+      else if (this.targetIdx===1) score = -b.dist;        // last
+      else if (this.targetIdx===3) score = -Math.hypot(dx,dy); // close
+      if (score>bestScore){ bestScore=score; best=b; }
+    }
+    return best;
+  }
+  fire(target){
+    if (this.pattern==='radial'){
+      // tack shooter: fire `shots` in all directions
+      for (let i=0;i<this.shots;i++){
+        const a = (i/this.shots)*Math.PI*2 + this.angle*0; // fixed ring
+        spawnProjectile(this, this.x, this.y, a, target);
+      }
+      sfxShoot();
+    } else if (this.pattern==='spread'){
+      const spread = 0.22;
+      const base = Math.atan2(target.y-this.y, target.x-this.x);
+      for (let i=0;i<this.shots;i++){
+        const off = (i - (this.shots-1)/2)*spread;
+        spawnProjectile(this, this.x, this.y, base+off, target);
+      }
+      sfxShoot();
+    } else if (this.pattern==='aoe'){
+      // ice monkey: instant area pulse
+      doAreaPulse(this);
+      sfxShoot();
+    } else {
+      const a = Math.atan2(target.y-this.y, target.x-this.x);
+      if (this.hitscan){
+        // sniper: instant hit + tracer
+        hitscanDamage(this, target);
+      } else {
+        spawnProjectile(this, this.x, this.y, a, target);
+        sfxShoot();
+      }
+    }
+  }
+  upgrade(path){
+    const tier = this.upgrades[path-1];
+    const list = UPGRADES[this.type][path];
+    if (tier >= list.length) return false;
+    const up = list[tier];
+    if (game.money < up.cost) { flash('Not enough money'); return false; }
+    game.money -= up.cost;
+    this.totalSpent += up.cost;
+    // apply deltas
+    if (up.range) this.range += up.range;
+    if (up.fireRate) this.fireRate += up.fireRate;
+    if (up.damage) this.damage += up.damage;
+    if (up.pierce) this.pierce += up.pierce;
+    if (up.shots!==undefined) {
+      if (this.pattern==='radial') this.shots += up.shots;
+      else this.shots = up.shots;
+    }
+    if (up.pattern) this.pattern = up.pattern;
+    if (up.dmgType) this.dmgType = up.dmgType;
+    if (up.popLead!==undefined) this.popLead = up.popLead;
+    if (up.splash) this.splash += up.splash;
+    if (up.splashDamage) this.splashDamage += up.splashDamage;
+    if (up.slow) this.slow += up.slow;
+    if (up.slowDur) this.slowDur += up.slowDur;
+    if (up.knockback) this.knockback = (this.knockback||0) + up.knockback;
+    this.upgrades[path-1]++;
+    sfxUpgrade();
+    spawnUpgradeParticles(this.x,this.y);
+    showTowerInfo(this);
+    return true;
+  }
+  sellValue(){ return Math.floor(this.totalSpent*0.7); }
+  sell(){
+    game.money += this.sellValue();
+    const i = game.towers.indexOf(this);
+    if (i>=0) game.towers.splice(i,1);
+    game.selectedTower = null;
+    hideInfoPanel();
+    updateHUD();
+    sfxPlace();
+  }
+  draw(selected){
+    const s = this.placeAnim;
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.scale(s,s);
+    // range circle if selected
+    if (selected){
+      ctx.strokeStyle='rgba(255,204,51,.9)'; ctx.fillStyle='rgba(255,204,51,.10)';
+      ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(0,0,this.range,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    }
+    // base shadow
+    ctx.fillStyle='rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(0,4,18,8,0,0,Math.PI*2); ctx.fill();
+    // tower body
+    drawTowerArt(this);
+    ctx.restore();
+  }
+}
+
+class Projectile{
+  constructor(owner, x, y, angle){
+    this.owner = owner;
+    this.x = x; this.y = y;
+    this.vx = Math.cos(angle)*owner.projSpeed;
+    this.vy = Math.sin(angle)*owner.projSpeed;
+    this.angle = angle;
+    this.damage = owner.damage;
+    this.pierce = owner.pierce;
+    this.dmgType = owner.dmgType;
+    this.popLead = owner.popLead;
+    this.slow = owner.slow || 0;
+    this.slowDur = owner.slowDur || 0;
+    this.knockback = owner.knockback || 0;
+    this.proj = owner.def.proj;
+    this.splash = owner.splash || 0;
+    this.splashDamage = owner.splashDamage || 0;
+    this.life = 2.2;
+    this.hit = new Set();
+    this.alive = true;
+    this.trail = [];
+  }
+  update(dt){
+    this.trail.push({x:this.x,y:this.y});
+    if (this.trail.length>6) this.trail.shift();
+    this.x += this.vx*dt; this.y += this.vy*dt;
+    this.life -= dt;
+    if (this.life<=0 || this.x<-30||this.x>CANVAS_W+30||this.y<-30||this.y>CANVAS_H+30){
+      if (this.proj==='bomb'){ this.explode(); }
+      this.alive=false; return;
+    }
+    // collisions
+    for (const b of game.balloons){
+      if (!b.alive || this.hit.has(b.id)) continue;
+      const rr = b.size + (this.proj==='bomb'?7:5);
+      if ((b.x-this.x)**2 + (b.y-this.y)**2 <= rr*rr){
+        if (b.damage(this)){
+          this.hit.add(b.id);
+          if (this.proj==='bomb'){ this.explode(); this.alive=false; return; }
+          this.pierce--;
+          if (this.pierce<=0){ this.alive=false; return; }
+        }
+      }
+    }
+  }
+  explode(){
+    if (this.splash<=0) return;
+    sfxBomb();
+    spawnExplosion(this.x,this.y,this.splash);
+    // damage all in splash radius
+    for (const b of game.balloons){
+      if (!b.alive) continue;
+      const d = Math.hypot(b.x-this.x, b.y-this.y);
+      if (d <= this.splash + b.size){
+        // splash damage = splashDamage; can pop multiple via direct damage
+        for (let k=0;k<this.splashDamage;k++){ if(b.alive) b.damage(this); }
+      }
+    }
+    addFloater(this.x,this.y,'BOOM','#ffae42');
+  }
+  draw(){
+    ctx.save();
+    ctx.translate(this.x,this.y); ctx.rotate(this.angle);
+    if (this.proj==='dart'){
+      ctx.strokeStyle='#5a3a1a'; ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(-8,0); ctx.lineTo(6,0); ctx.stroke();
+      ctx.fillStyle='#c0c0c0'; ctx.beginPath();
+      ctx.moveTo(6,0); ctx.lineTo(2,-3); ctx.lineTo(2,3); ctx.closePath(); ctx.fill();
+    } else if (this.proj==='tack'){
+      ctx.fillStyle='#bbb'; ctx.fillRect(-3,-1,6,2);
+    } else if (this.proj==='bullet'){
+      ctx.strokeStyle='rgba(255,220,80,.8)'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(-12,0); ctx.lineTo(6,0); ctx.stroke();
+      ctx.fillStyle='#ffd23b'; ctx.fillRect(-2,-1.5,5,3);
+    } else if (this.proj==='laser'){
+      ctx.fillStyle='#ff5b5b'; ctx.shadowColor='#ff5b5b'; ctx.shadowBlur=8;
+      ctx.fillRect(-10,-2,14,4);
+    } else if (this.proj==='bomb'){
+      ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(0,0,6,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#888'; ctx.beginPath(); ctx.arc(-1.5,-1.5,2,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle='#ffae42'; ctx.lineWidth=1; ctx.beginPath();
+      ctx.moveTo(6,0); ctx.lineTo(9,-3); ctx.stroke();
+    }
+    ctx.restore();
+    // trail
+    if (this.proj==='laser' || this.proj==='bullet'){
+      ctx.strokeStyle='rgba(255,200,80,.25)'; ctx.lineWidth=2;
+      ctx.beginPath();
+      for (let i=0;i<this.trail.length;i++){
+        const p=this.trail[i];
+        if(i===0) ctx.moveTo(p.x,p.y); else ctx.lineTo(p.x,p.y);
+      }
+      ctx.stroke();
+    }
+  }
+}
+
+class Particle{
+  constructor(x,y,vx,vy,life,color,size,gravity=0){
+    this.x=x;this.y=y;this.vx=vx;this.vy=vy;
+    this.life=life;this.maxLife=life;
+    this.color=color;this.size=size;this.gravity=gravity;
+  }
+  update(dt){
+    this.x+=this.vx*dt; this.y+=this.vy*dt;
+    this.vy+=this.gravity*dt;
+    this.vx*=0.96; this.vy*=0.96;
+    this.life-=dt;
+  }
+  draw(){
+    const a=Math.max(0,this.life/this.maxLife);
+    ctx.globalAlpha=a;
+    ctx.fillStyle=this.color;
+    ctx.beginPath(); ctx.arc(this.x,this.y,this.size*a,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+}
+
+class Floater{
+  constructor(x,y,text,color){
+    this.x=x;this.y=y;this.text=text;this.color=color;
+    this.life=0.9;this.maxLife=0.9;
+  }
+  update(dt){ this.y-=30*dt; this.life-=dt; }
+  draw(){
+    const a=Math.max(0,this.life/this.maxLife);
+    ctx.globalAlpha=a;
+    ctx.font='bold 14px Segoe UI,Arial'; ctx.textAlign='center';
+    ctx.fillStyle='#000'; ctx.fillText(this.text,this.x+1,this.y+1);
+    ctx.fillStyle=this.color; ctx.fillText(this.text,this.x,this.y);
+    ctx.globalAlpha=1; ctx.textAlign='left';
+  }
+}
+
+/* ============================================================
+   HELPERS for spawning / effects
+   ============================================================ */
+
+function spawnProjectile(owner,x,y,angle,target){
+  game.projectiles.push(new Projectile(owner,x,y,angle));
+}
+function hitscanDamage(owner,target){
+  // sniper instant damage with tracer line
+  if (!target.alive) return;
+  target.damage(owner);
+  // tracer particle line
+  const steps=8;
+  for (let i=0;i<steps;i++){
+    const t=i/steps;
+    game.particles.push(new Particle(
+      owner.x+(target.x-owner.x)*t, owner.y+(target.y-owner.y)*t,
+      0,0,0.18,'rgba(255,220,80,1)',2.2));
+  }
+}
+function doAreaPulse(owner){
+  // ice monkey: damage + slow all in range
+  for (const b of game.balloons){
+    if (!b.alive) continue;
+    const d=Math.hypot(b.x-owner.x,b.y-owner.y);
+    if (d<=owner.range+b.size){
+      // ice applies slow + (if upgraded) damage
+      if (owner.damage>0){ b.damage(owner); }
+      else {
+        // pure slow
+        if (!b.immune.includes('freeze')){
+          b.slowFactor=Math.min(b.slowFactor,1-owner.slow);
+          b.slowTimer=Math.max(b.slowTimer,owner.slowDur||1.5);
+        }
+      }
+    }
+  }
+  // visual ring
+  spawnFrostRing(owner.x,owner.y,owner.range);
+}
+function spawnPopParticles(x,y,color,size){
+  const n = Math.min(14, 4+Math.floor(size/3));
+  for (let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, sp=40+Math.random()*70;
+    game.particles.push(new Particle(x,y,Math.cos(a)*sp,Math.sin(a)*sp,
+      0.4+Math.random()*0.3, color==='zebra'?(Math.random()<0.5?'#fff':'#222'):color,
+      2+Math.random()*3, 60));
+  }
+}
+function spawnExplosion(x,y,r){
+  game.particles.push(new Particle(x,y,0,0,0.35,'#ffae42',r*0.7,0));
+  game.particles.push(new Particle(x,y,0,0,0.22,'#ff5b3b',r*0.5,0));
+  for (let i=0;i<10;i++){
+    const a=Math.random()*Math.PI*2, sp=60+Math.random()*120;
+    game.particles.push(new Particle(x,y,Math.cos(a)*sp,Math.sin(a)*sp,0.4,'#ffae42',3,40));
+  }
+}
+function spawnFrostRing(x,y,r){
+  for (let i=0;i<18;i++){
+    const a=(i/18)*Math.PI*2;
+    game.particles.push(new Particle(x+Math.cos(a)*r*0.3,y+Math.sin(a)*r*0.3,
+      Math.cos(a)*120,Math.sin(a)*120,0.3,'#cfeeff',2.5,0));
+  }
+  game.particles.push(new Particle(x,y,0,0,0.25,'rgba(200,235,255,.5)',r*0.6,0));
+}
+function spawnUpgradeParticles(x,y){
+  for (let i=0;i<12;i++){
+    const a=Math.random()*Math.PI*2, sp=30+Math.random()*40;
+    game.particles.push(new Particle(x,y,Math.cos(a)*sp,Math.sin(a)*sp-40,
+      0.6,'#ffcc33',2.5,-30));
+  }
+}
+function spawnPlaceParticles(x,y){
+  for (let i=0;i<10;i++){
+    const a=Math.random()*Math.PI*2, sp=40+Math.random()*50;
+    game.particles.push(new Particle(x,y,Math.cos(a)*sp,Math.sin(a)*sp,0.4,'#fff',2,30));
+  }
+}
+function addFloater(x,y,text,color){
+  if (game.floaters.length>40) game.floaters.shift();
+  game.floaters.push(new Floater(x,y,text,color));
+}
+
+function shade(hex, percent){
+  // lighten/darken a hex color
+  if (!hex || hex.startsWith('rgb')) return hex;
+  let c=hex.replace('#',''); if(c.length===3) c=c.split('').map(x=>x+x).join('');
+  let r=parseInt(c.substr(0,2),16), g=parseInt(c.substr(2,2),16), b=parseInt(c.substr(4,2),16);
+  r=Math.max(0,Math.min(255,r+percent));
+  g=Math.max(0,Math.min(255,g+percent));
+  b=Math.max(0,Math.min(255,b+percent));
+  return '#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+/* ============================================================
+   WAVE MANAGEMENT
+   ============================================================ */
+
+function startWave(){
+  if (game.state==='playing') return;
+  if (game.wave>=WAVES.length) return;
+  // early-call bonus if previous wave still had balloons
+  if (game.state==='idle' && game.balloons.length>0){
+    game.money += 20;
+    flash('Early call +$20');
+  }
+  initAudio();
+  game.wave++;
+  game.state='playing';
+  // build spawn queue
+  const wave = WAVES[game.wave-1];
+  game.spawnQueue = [];
+  let t=0;
+  for (const grp of wave){
+    let gt = (grp.d||0);
+    for (let i=0;i<grp.n;i++){
+      game.spawnQueue.push({type:grp.t, time: t + gt + i*grp.s});
+    }
+  }
+  game.spawnQueue.sort((a,b)=>a.time-b.time);
+  game.waveTimer=0;
+  updateStartBtn();
+  updateHUD();
+}
+
+function updateWaves(dt){
+  if (game.state!=='playing') return;
+  game.waveTimer += dt;
+  while (game.spawnQueue.length && game.spawnQueue[0].time<=game.waveTimer){
+    const s=game.spawnQueue.shift();
+    const b=new Balloon(s.type);
+    game.balloons.push(b);
+  }
+  // wave cleared
+  if (game.spawnQueue.length===0 && game.balloons.length===0){
+    if (game.wave>=WAVES.length){
+      endGame(true);
+    } else {
+      game.state='idle';
+      // wave clear bonus
+      const bonus = 80 + game.wave*8;
+      game.money += bonus;
+      addFloater(CANVAS_W/2, CANVAS_H/2, 'Wave Cleared +$'+bonus, '#4caf50');
+      updateStartBtn();
+    }
+  }
+}
+
+function endGame(won){
+  game.state = won?'won':'lost';
+  game.paused = false;
+  if (won){ sfxWin(); } else { sfxLose(); }
+  showOverlay(won);
+  updateStartBtn();
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+
+function drawBackground(){
+  // grass with subtle pattern
+  ctx.fillStyle='#5fa85f'; ctx.fillRect(0,0,CANVAS_W,CANVAS_H);
+  // checker tiles
+  const T=40;
+  for (let y=0;y<CANVAS_H;y+=T){
+    for (let x=0;x<CANVAS_W;x+=T){
+      if (((x/T)+(y/T))%2===0){ ctx.fillStyle='rgba(255,255,255,.04)'; ctx.fillRect(x,y,T,T); }
+      else { ctx.fillStyle='rgba(0,0,0,.04)'; ctx.fillRect(x,y,T,T); }
+    }
+  }
+  // decorative bushes / rocks at corners (static, simple)
+  drawDecor(60,460); drawDecor(880,80); drawDecor(320,470); drawDecor(680,60);
+}
+
+const DECOR_SEED=[];
+function drawDecor(x,y){
+  ctx.fillStyle='rgba(20,80,20,.5)';
+  ctx.beginPath(); ctx.ellipse(x,y,16,10,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(40,120,40,.6)';
+  ctx.beginPath(); ctx.ellipse(x-3,y-2,9,7,0,0,Math.PI*2); ctx.fill();
+}
+
+function drawPath(){
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  // dark border
+  ctx.strokeStyle='#5a3a1a'; ctx.lineWidth=PATH_WIDTH+6;
+  ctx.beginPath(); ctx.moveTo(PATH[0].x,PATH[0].y);
+  for (let i=1;i<PATH.length;i++) ctx.lineTo(PATH[i].x,PATH[i].y);
+  ctx.stroke();
+  // dirt
+  ctx.strokeStyle='#b07a40'; ctx.lineWidth=PATH_WIDTH;
+  ctx.beginPath(); ctx.moveTo(PATH[0].x,PATH[0].y);
+  for (let i=1;i<PATH.length;i++) ctx.lineTo(PATH[i].x,PATH[i].y);
+  ctx.stroke();
+  // light center dashes (path direction)
+  ctx.strokeStyle='rgba(255,235,180,.25)'; ctx.lineWidth=2;
+  ctx.setLineDash([10,14]);
+  ctx.beginPath(); ctx.moveTo(PATH[0].x,PATH[0].y);
+  for (let i=1;i<PATH.length;i++) ctx.lineTo(PATH[i].x,PATH[i].y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // entrance/exit markers
+  ctx.fillStyle='#3a8a3a';
+  ctx.beginPath(); ctx.arc(PATH[0].x+10,PATH[0].y,12,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#a23b3b';
+  ctx.beginPath(); ctx.arc(PATH[PATH.length-1].x-10,PATH[PATH.length-1].y,12,0,Math.PI*2); ctx.fill();
+}
+
+function drawTowerArt(t){
+  const c=t.def.color;
+  // base
+  ctx.fillStyle='#3a2a1a';
+  ctx.beginPath(); ctx.arc(0,2,16,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=c;
+  ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+  // ring
+  ctx.strokeStyle='rgba(0,0,0,.25)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.stroke();
+  // tower-specific icon
+  ctx.save();
+  ctx.rotate(t.angle);
+  switch(t.type){
+    case 'dart':
+      ctx.fillStyle='#c0c0c0'; ctx.fillRect(4,-2,10,4);
+      ctx.beginPath(); ctx.moveTo(14,0); ctx.lineTo(10,-3); ctx.lineTo(10,3); ctx.closePath(); ctx.fill();
+      break;
+    case 'tack':
+      ctx.strokeStyle='#bbb'; ctx.lineWidth=2;
+      for (let i=0;i<t.shots;i++){
+        const a=(i/t.shots)*Math.PI*2;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a)*6,Math.sin(a)*6);
+        ctx.lineTo(Math.cos(a)*14,Math.sin(a)*14); ctx.stroke();
+      }
+      break;
+    case 'sniper':
+      ctx.fillStyle='#1a1a1a'; ctx.fillRect(2,-2,22,4);
+      ctx.fillStyle='#444'; ctx.fillRect(20,-3,4,6);
+      break;
+    case 'ice':
+      ctx.strokeStyle='#fff'; ctx.lineWidth=2;
+      for (let i=0;i<6;i++){
+        const a=(i/6)*Math.PI*2;
+        ctx.beginPath(); ctx.moveTo(0,0);
+        ctx.lineTo(Math.cos(a)*10,Math.sin(a)*10);
+        ctx.moveTo(Math.cos(a)*8,Math.sin(a)*8);
+        ctx.lineTo(Math.cos(a)*10+Math.cos(a+1)*3,Math.sin(a)*10+Math.sin(a+1)*3);
+        ctx.stroke();
+      }
+      break;
+    case 'bomb':
+      ctx.fillStyle='#222'; ctx.fillRect(2,-4,16,8);
+      ctx.fillStyle='#555'; ctx.beginPath(); ctx.arc(12,0,5,0,Math.PI*2); ctx.fill();
+      break;
+    case 'super':
+      ctx.fillStyle='#ff5b5b';
+      ctx.beginPath(); ctx.arc(0,0,7,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='bold 14px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText('S',0,1); ctx.textAlign='left'; ctx.textBaseline='alphabetic';
+      break;
+  }
+  ctx.restore();
+  // upgrade pips
+  if (t.upgrades[0]||t.upgrades[1]){
+    let px=-12;
+    for (let i=0;i<t.upgrades[0];i++){ ctx.fillStyle='#ffcc33'; ctx.beginPath(); ctx.arc(px,16,2.2,0,Math.PI*2); ctx.fill(); px+=5; }
+    px=12;
+    for (let i=0;i<t.upgrades[1];i++){ ctx.fillStyle='#6fd3ff'; ctx.beginPath(); ctx.arc(px,16,2.2,0,Math.PI*2); ctx.fill(); px-=5; }
+  }
+}
+
+function drawPlacementPreview(){
+  if (!game.selectedTowerType) return;
+  const def=TOWERS[game.selectedTowerType];
+  const x=game.mouseX, y=game.mouseY;
+  const ok=game.canPlace && game.money>=def.cost;
+  // range
+  ctx.strokeStyle=ok?'rgba(255,204,51,.9)':'rgba(226,59,59,.9)';
+  ctx.fillStyle=ok?'rgba(255,204,51,.10)':'rgba(226,59,59,.10)';
+  ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(x,y,def.range,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  // ghost tower
+  ctx.globalAlpha=0.6;
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle='#3a2a1a'; ctx.beginPath(); ctx.arc(0,2,16,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=ok?def.color:'#999'; ctx.beginPath(); ctx.arc(0,0,14,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  ctx.globalAlpha=1;
+}
+
+function render(){
+  drawBackground();
+  drawPath();
+  // towers
+  for (const t of game.towers) t.draw(t===game.selectedTower);
+  // placement preview
+  drawPlacementPreview();
+  // balloons (above path & towers so visible)
+  for (const b of game.balloons) if (b.alive) b.draw();
+  // projectiles
+  for (const p of game.projectiles) if (p.alive) p.draw();
+  // particles
+  for (const p of game.particles) p.draw();
+  // floaters
+  for (const f of game.floaters) f.draw();
+  // range circle for hovered tower (when no placement)
+}
+
+/* ============================================================
+   UPDATE
+   ============================================================ */
+
+function update(dt){
+  if (game.state==='lost' || game.state==='won') return;
+  updateWaves(dt);
+  for (const b of game.balloons) if (b.alive) b.update(dt);
+  for (const t of game.towers) t.update(dt);
+  for (const p of game.projectiles) if (p.alive) p.update(dt);
+  for (const p of game.particles) p.update(dt);
+  for (const f of game.floaters) f.update(dt);
+  // cleanup
+  game.balloons = game.balloons.filter(b=>b.alive);
+  game.projectiles = game.projectiles.filter(p=>p.alive);
+  game.particles = game.particles.filter(p=>p.life>0);
+  game.floaters = game.floaters.filter(f=>f.life>0);
+  updateHUD();
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+
+const elMoney=document.querySelector('#money .val');
+const elLives=document.querySelector('#lives .val');
+const elWave=document.querySelector('#wave .val');
+const elStart=document.getElementById('startBtn');
+const elPause=document.getElementById('pauseBtn');
+const elSpeed=document.getElementById('speedBtn');
+const elHint=document.getElementById('hint');
+const elMsg=document.getElementById('msg');
+const elOverlay=document.getElementById('overlay');
+const elTowerList=document.getElementById('towerList');
+const elInfoPanel=document.getElementById('infoPanel');
+const elIpTitle=document.getElementById('ipTitle');
+const elIpStats=document.getElementById('ipStats');
+const elUp1=document.getElementById('up1');
+const elUp2=document.getElementById('up2');
+const elIpSell=document.getElementById('ipSell');
+const elIpClose=document.getElementById('ipClose');
+
+function updateHUD(){
+  elMoney.textContent = Math.floor(game.money);
+  elLives.textContent = game.lives;
+  elWave.textContent = game.wave+'/'+WAVES.length;
+  // disable tower buttons we can't afford
+  for (const btn of elTowerList.children){
+    const type=btn.dataset.type; if(!type) continue;
+    btn.disabled = game.money < TOWERS[type].cost;
+  }
+  if (game.selectedTower) refreshUpgradeButtons();
+}
+
+function updateStartBtn(){
+  if (game.state==='playing'){ elStart.textContent='⏵ Wave '+game.wave+'…'; elStart.disabled=true; }
+  else if (game.state==='won'){ elStart.textContent='🏆 Victory'; elStart.disabled=true; }
+  else if (game.state==='lost'){ elStart.textContent='💀 Defeated'; elStart.disabled=true; }
+  else { elStart.textContent='▶ Start Wave '+(game.wave+1); elStart.disabled=(game.wave>=WAVES.length); }
+}
+
+let msgTimer=0;
+function flash(text){
+  elMsg.textContent=text; elMsg.classList.add('show');
+  clearTimeout(msgTimer);
+  msgTimer=setTimeout(()=>elMsg.classList.remove('show'), 1400);
+}
+
+function buildSidebar(){
+  elTowerList.innerHTML='';
+  for (const key of Object.keys(TOWERS)){
+    const t=TOWERS[key];
+    const btn=document.createElement('button');
+    btn.className='tower-btn'; btn.dataset.type=key;
+    btn.innerHTML=`
+      <div class="tower-ico" style="background:${t.color}33;color:${t.color}">${t.icon}</div>
+      <div class="tower-meta">
+        <div class="tower-name">${t.name}</div>
+        <div class="tower-cost">$${t.cost}</div>
+        <div class="tower-desc">${t.desc}</div>
+      </div>`;
+    btn.addEventListener('click', ()=>{
+      initAudio();
+      if (game.selectedTowerType===key){ game.selectedTowerType=null; }
+      else { game.selectedTowerType=key; game.selectedTower=null; hideInfoPanel(); }
+      refreshSidebarSelection();
+      elHint.textContent = game.selectedTowerType
+        ? 'Click the map to place '+t.name+' (Esc to cancel).'
+        : 'Select a tower, then place it on grass.';
+    });
+    elTowerList.appendChild(btn);
+  }
+}
+function refreshSidebarSelection(){
+  for (const btn of elTowerList.children){
+    btn.classList.toggle('selected', btn.dataset.type===game.selectedTowerType);
+  }
+}
+
+function showTowerInfo(t){
+  game.selectedTower=t; game.selectedTowerType=null; refreshSidebarSelection();
+  elInfoPanel.classList.add('show');
+  elIpTitle.textContent=t.def.name;
+  elIpStats.innerHTML =
+    `Damage: <b>${t.damage}</b> · Pierce: <b>${t.pierce}</b><br>`+
+    `Range: <b>${t.range===99999?'∞':Math.round(t.range)}</b> · Fire rate: <b>${t.fireRate.toFixed(1)}/s</b><br>`+
+    `Type: <b>${t.dmgType}</b>${t.popLead?' · pops lead':''}${t.splash?' · splash '+Math.round(t.splash):''}<br>`+
+    `Upgrades: <b>A${t.upgrades[0]}</b> / <b>B${t.upgrades[1]}</b> · Spent: <b>$${t.totalSpent}</b>`;
+  refreshUpgradeButtons();
+  elHint.textContent='Upgrade this tower, sell it, or place a new one.';
+}
+function refreshUpgradeButtons(){
+  const t=game.selectedTower; if(!t) return;
+  for (let p=1;p<=2;p++){
+    const btn = p===1?elUp1:elUp2;
+    const tier=t.upgrades[p-1];
+    const list=UPGRADES[t.type][p];
+    if (tier>=list.length){
+      btn.innerHTML=`<span class="un">MAX</span><span class="uc">—</span>`;
+      btn.classList.add('maxed'); btn.classList.remove('locked');
+      btn.disabled=true;
+    } else {
+      const up=list[tier];
+      btn.innerHTML=`<span class="un">${up.name}</span><span class="uc">$${up.cost}</span><span style="font-size:.66rem;color:#9fb2cc">${up.desc}</span>`;
+      btn.classList.remove('maxed','locked');
+      btn.disabled = game.money < up.cost;
+    }
+  }
+  elIpSell.textContent='Sell (+$'+t.sellValue()+')';
+}
+function hideInfoPanel(){ elInfoPanel.classList.remove('show'); }
+
+elUp1.addEventListener('click', ()=>{ if(game.selectedTower) game.selectedTower.upgrade(1); });
+elUp2.addEventListener('click', ()=>{ if(game.selectedTower) game.selectedTower.upgrade(2); });
+elIpSell.addEventListener('click', ()=>{ if(game.selectedTower) game.selectedTower.sell(); });
+elIpClose.addEventListener('click', ()=>{ game.selectedTower=null; hideInfoPanel(); elHint.textContent='Select a tower, then place it on grass.'; });
+
+function showOverlay(won){
+  const ov=elOverlay; ov.classList.remove('hidden'); ov.innerHTML='';
+  const h=document.createElement('h2'); h.textContent=won?'🏆 Victory!':'💀 Game Over';
+  const p=document.createElement('p');
+  p.textContent = won
+    ? `You survived all ${WAVES.length} waves and defended the path! Bloons popped, cash earned, towers maxed — a true monkey commander.`
+    : `The bloons broke through on wave ${game.wave}. You lost ${game.maxLives-game.lives} lives and ${game.balloonsEscaped} bloons escaped. Reinforce your defenses and try again!`;
+  const stats=document.createElement('p'); stats.className='keys';
+  stats.textContent=`Final: $${Math.floor(game.money)} · ❤ ${game.lives}/${game.maxLives} · Wave ${game.wave}/${WAVES.length} · Towers: ${game.towers.length}`;
+  const btns=document.createElement('div'); btns.className='ov-btns';
+  const b=document.createElement('button'); b.className='btn-go'; b.textContent='↻ Play Again';
+  b.addEventListener('click', ()=>{ resetGame(); });
+  btns.appendChild(b);
+  ov.appendChild(h); ov.appendChild(p); ov.appendChild(stats); ov.appendChild(btns);
+}
+function hideOverlay(){ elOverlay.classList.add('hidden'); }
+
+function resetGame(){
+  game.money=650; game.lives=150; game.wave=0; game.state='idle';
+  game.towers=[]; game.balloons=[]; game.projectiles=[];
+  game.particles=[]; game.floaters=[]; game.spawnQueue=[];
+  game.selectedTower=null; game.selectedTowerType=null;
+  game.balloonsEscaped=0; game.paused=false; game.speed=1;
+  elSpeed.textContent='1×'; elSpeed.classList.remove('on');
+  elPause.classList.remove('on'); elPause.textContent='⏸ Pause';
+  hideOverlay(); hideInfoPanel(); refreshSidebarSelection();
+  updateHUD(); updateStartBtn();
+  elHint.textContent='Select a tower, then place it on grass.';
+}
+
+/* ============================================================
+   INPUT
+   ============================================================ */
+
+function canvasToGame(e){
+  const rect=canvas.getBoundingClientRect();
+  const sx=canvas.width/rect.width, sy=canvas.height/rect.height;
+  const cx=(e.touches?e.touches[0].clientX:e.clientX);
+  const cy=(e.touches?e.touches[0].clientY:e.clientY);
+  return { x:(cx-rect.left)*sx, y:(cy-rect.top)*sy };
+}
+
+canvas.addEventListener('mousemove', e=>{
+  const p=canvasToGame(e); game.mouseX=p.x; game.mouseY=p.y;
+  game.canPlace = canPlaceAt(p.x,p.y);
+});
+canvas.addEventListener('mouseleave', ()=>{ game.canPlace=false; });
+canvas.addEventListener('click', e=>{
+  initAudio();
+  const p=canvasToGame(e);
+  // if placing a tower
+  if (game.selectedTowerType){
+    const def=TOWERS[game.selectedTowerType];
+    if (!canPlaceAt(p.x,p.y)){ flash('Cannot place there'); return; }
+    if (game.money<def.cost){ flash('Not enough money'); return; }
+    game.money-=def.cost;
+    const t=new Tower(game.selectedTowerType, p.x, p.y);
+    game.towers.push(t);
+    spawnPlaceParticles(p.x,p.y);
+    sfxPlace();
+    updateHUD();
+    // keep placing same tower if shift held? simplest: drop selection
+    if (!e.shiftKey){ game.selectedTowerType=null; refreshSidebarSelection();
+      elHint.textContent='Click a placed tower to upgrade, or pick another tower.'; }
+    return;
+  }
+  // else: select a tower under cursor
+  let picked=null;
+  for (const t of game.towers){
+    if ((t.x-p.x)**2+(t.y-p.y)**2 <= 20*20){ picked=t; break; }
+  }
+  if (picked){ showTowerInfo(picked); }
+  else { game.selectedTower=null; hideInfoPanel(); elHint.textContent='Select a tower, then place it on grass.'; }
+});
+canvas.addEventListener('contextmenu', e=>{
+  e.preventDefault();
+  if (game.selectedTowerType){ game.selectedTowerType=null; refreshSidebarSelection();
+    elHint.textContent='Cancelled. Pick a tower to place.'; }
+  else if (game.selectedTower){ game.selectedTower=null; hideInfoPanel(); }
+});
+
+window.addEventListener('keydown', e=>{
+  if (e.key==='Escape'){
+    if (game.selectedTowerType){ game.selectedTowerType=null; refreshSidebarSelection(); }
+    else if (game.selectedTower){ game.selectedTower=null; hideInfoPanel(); }
+  }
+  if (e.key===' '){ e.preventDefault(); togglePause(); }
+  if (e.key>='1' && e.key<='6'){
+    const keys=Object.keys(TOWERS);
+    const k=keys[parseInt(e.key)-1];
+    if (k){ game.selectedTowerType = game.selectedTowerType===k?null:k;
+      game.selectedTower=null; hideInfoPanel(); refreshSidebarSelection();
+      elHint.textContent = game.selectedTowerType?('Click the map to place '+TOWERS[k].name):'Select a tower, then place it on grass.';
+    }
+  }
+});
+
+function canPlaceAt(x,y){
+  if (x<22||x>CANVAS_W-22||y<22||y>CANVAS_H-22) return false;
+  if (distToPath(x,y) < PATH_WIDTH/2 + 16) return false;
+  for (const t of game.towers){ if ((t.x-x)**2+(t.y-y)**2 < 36*36) return false; }
+  return true;
+}
+
+elStart.addEventListener('click', ()=>{ initAudio(); startWave(); });
+elPause.addEventListener('click', togglePause);
+elSpeed.addEventListener('click', ()=>{
+  game.speed = game.speed===1?2:(game.speed===2?3:1);
+  elSpeed.textContent = game.speed+'×';
+  elSpeed.classList.toggle('on', game.speed>1);
+});
+function togglePause(){
+  if (game.state==='idle' || game.state==='menu'){
+    // can't really pause when not playing; start wave instead
+    return;
+  }
+  game.paused=!game.paused;
+  elPause.classList.toggle('on', game.paused);
+  elPause.textContent = game.paused?'▶ Resume':'⏸ Pause';
+}
+
+document.getElementById('ovStart').addEventListener('click', ()=>{
+  hideOverlay();
+  game.state='idle';
+  updateStartBtn();
+});
+
+/* ============================================================
+   GAME LOOP
+   ============================================================ */
+
+let lastT=performance.now();
+let hudTimer=0;
+function loop(now){
+  let dt=(now-lastT)/1000; lastT=now;
+  if (dt>0.05) dt=0.05; // clamp big deltas
+  if (!game.paused){
+    update(dt*game.speed);
+  }
+  render();
+  hudTimer+=dt;
+  if (hudTimer>0.1){ updateHUD(); hudTimer=0; }
+  requestAnimationFrame(loop);
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+
+function init(){
+  buildSidebar();
+  updateHUD();
+  updateStartBtn();
+  requestAnimationFrame(loop);
+}
+init();
+</script>
+</body>
+</html>
